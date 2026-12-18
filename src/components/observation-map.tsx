@@ -209,11 +209,12 @@ export function ObservationMap({
       if (obs.latitude === null || obs.longitude === null) continue;
       const category = getTaxaGroup(obs) || "other";
       const correction =
+        obs.snapshotFields?.taxonomy.category ??
         getObservationTaxonomyOverride(obs) ??
         getProfessionalTaxonomy(obs)?.category ??
         getObservationSpeciesCompletion(obs)?.Category ??
         null;
-      const key = `${obs.scientific_name}|${obs.observed_on}|${obs.latitude.toFixed(3)}|${obs.longitude.toFixed(3)}${correction === null ? "" : `|${correction}`}`;
+      const key = `${obs.scientific_name}|${obs.observed_on}|${obs.latitude.toFixed(3)}|${obs.longitude.toFixed(3)}${obs.snapshotFields ? `|${category}` : correction === null ? "" : `|${correction}`}`;
 
       if (groups.has(key)) {
         const existing = groups.get(key)!;
@@ -455,10 +456,13 @@ export function ObservationMap({
               >
                 <div className="text-center font-medium italic">
                   {lang === "he"
-                    ? (getProfessionalTaxonomy(obs)?.name ??
+                    ? (obs.snapshotFields?.taxonomy.name ??
+                      getProfessionalTaxonomy(obs)?.name ??
                       getObservationSpeciesCompletion(obs)?.Hebrew_Name ??
                       translateSpeciesName(obs.scientific_name))
-                    : getProfessionalTaxonomy(obs)?.englishName ||
+                    : obs.snapshotFields
+                      ? obs.snapshotFields.taxonomy.englishName || obs.scientific_name
+                      : getProfessionalTaxonomy(obs)?.englishName ||
                       getObservationSpeciesCompletion(obs)?.English_Name ||
                       obs.scientific_name}
                 </div>

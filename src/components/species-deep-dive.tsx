@@ -186,6 +186,30 @@ export function SpeciesDeepDive() {
       other: [],
     };
 
+    if (observations.some((observation) => observation.snapshotFields)) {
+      const keys = new Set<string>();
+      for (const observation of observations) {
+        const details = getObservationTaxonDetails(observation);
+        if (details.isGeneric) continue;
+        const group = getTaxaGroup(observation);
+        const name = getObservationSpeciesKey(observation);
+        const key = JSON.stringify([group, name]);
+        if (keys.has(key)) continue;
+        keys.add(key);
+        grouped[group].push({
+          Scientific_Name: name,
+          Hebrew_Name: details.name,
+          English_Name: details.englishName,
+          Category: details.category,
+          parentCategory: group,
+        });
+      }
+      for (const group of categories) {
+        grouped[group].sort((a, b) => a.Scientific_Name.localeCompare(b.Scientific_Name));
+      }
+      return grouped;
+    }
+
     // Map canonical categories to Dashboard TaxaGroupKeys
     const categoryMapping: Record<string, TaxaGroupKey> = {
       יונקים: "mammals",

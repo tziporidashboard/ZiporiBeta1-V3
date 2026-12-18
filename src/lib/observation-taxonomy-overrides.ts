@@ -74,6 +74,7 @@ const corrections: ReadonlyMap<string, { scientificName: string; group: TaxaGrou
 
 /** Derived classification only; does not mutate observations or source metadata. */
 export function getObservationTaxonomyOverride(observation: Observation): TaxaGroupKey | null {
+  if (observation.snapshotFields) return null;
   const metadata = observation.source_metadata;
   if (observation.source !== "inaturalist" || !observation.composite_id) {
     return null;

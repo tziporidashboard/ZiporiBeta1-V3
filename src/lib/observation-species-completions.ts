@@ -11,6 +11,7 @@ const aliases = new Map(
 
 /** Applies only to the reviewed October batch and its exact verified taxon ID. */
 export function getObservationSpeciesCompletion(o: Observation) {
+  if (o.snapshotFields) return undefined;
   const metadata = o.source_metadata;
   const v = metadata?.verification;
   const entry = byName.get(o.scientific_name);
@@ -33,6 +34,10 @@ export function getObservationSpeciesCompletion(o: Observation) {
 
 /** Canonical choice/count key; never rewrites scientific_name on an observation. */
 export function getObservationSpeciesKey(o: Observation): string {
+  if (o.snapshotFields) {
+    const alias = o.snapshotFields.taxonomy.isGeneric ? undefined : byName.get(o.scientific_name)?.existingScientificName;
+    return alias ?? o.scientific_name;
+  }
   return (
     getObservationSpeciesCompletion(o)?.existingScientificName ??
     getProfessionalAlias(o) ??
@@ -57,6 +62,9 @@ function getProfessionalAlias(o: Observation): string | undefined {
 
 export function matchesSpeciesSelection(o: Observation, selected: ReadonlySet<string>): boolean {
   if (selected.size === 0) return true;
+  if (o.snapshotFields) {
+    return !o.snapshotFields.taxonomy.isGeneric && selected.has(getObservationSpeciesKey(o));
+  }
   const completion = getObservationSpeciesCompletion(o);
   if (completion) return !completion.isGeneric && selected.has(getObservationSpeciesKey(o));
   const professionalAlias = getProfessionalAlias(o);

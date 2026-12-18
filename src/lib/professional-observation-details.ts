@@ -29,6 +29,7 @@ export function getProfessionalTaxonomy(o: Observation): TaxonDetails | undefine
 }
 
 export function getObservationTaxonDetails(o: Observation): TaxonDetails {
+  if (o.snapshotFields) return o.snapshotFields.taxonomy;
   const professional = getProfessionalTaxonomy(o);
   if (professional) return professional;
   const legacy = getLegacyTaxonDetails(o.scientific_name);

@@ -26,6 +26,7 @@
  */
 import { createDefaultQualitySelection, type QualityGrade } from "@/lib/quality-filter";
 import { loadUnifiedObservations, type RetainedTaxonomyEvidence } from "./unified-observations";
+import type { ObservationSnapshotFields } from "./observation-snapshot-fields";
 import { getInaturalistCommonName } from "./observation-enrichment";
 import { getObservationTaxonomyOverride } from "./observation-taxonomy-overrides";
 import { MERLIN_SOURCE, parseMerlinSnapshot } from "./merlin-source";
@@ -91,6 +92,7 @@ export type Observation = {
   source_url?: string;
   source_metadata?: ObservationSourceMetadata;
   retainedTaxonomyEvidence?: RetainedTaxonomyEvidence;
+  snapshotFields?: ObservationSnapshotFields;
   professional_metadata?: ProfessionalObservationMetadata;
 };
 
@@ -388,6 +390,9 @@ const TAB_LABEL_TO_GROUP: Record<string, TaxaGroupKey> = {
  *  3. Default → "other".
  */
 export function getTaxaGroup(o: Observation): TaxaGroupKey {
+  if (o.snapshotFields) {
+    return o.snapshotFields.filterGroup ?? TAB_LABEL_TO_GROUP[o.snapshotFields.taxonomy.category];
+  }
   const professional = getProfessionalTaxonomy(o);
   if (professional) return TAB_LABEL_TO_GROUP[professional.category] ?? "other";
   const correction = getObservationTaxonomyOverride(o);

@@ -72,7 +72,7 @@ export function getTopSpecies(
     // Filter each record before grouping: a shared name does not imply a shared
     // category when historical classifications are intentionally preserved.
     if (priorityCategory && getTaxaGroup(observation) !== priorityCategory) continue;
-    const professional = getProfessionalTaxonomy(observation);
+    const professional = observation.snapshotFields?.taxonomy ?? getProfessionalTaxonomy(observation);
     const completion = getObservationSpeciesCompletion(observation);
     if (
       !observation.scientific_name ||
@@ -102,15 +102,16 @@ export function getTopSpecies(
     const lastCount = annualEntries.at(-1)?.[1] ?? 0;
     const trend = lastCount > firstCount ? "up" : lastCount < firstCount ? "down" : "stable";
     const metadata = SPECIES_MAP.get(scientificName);
+    const snapshot = records.find((record) => record.snapshotFields)?.snapshotFields?.taxonomy;
     const professional = records.map(getProfessionalTaxonomy).find(Boolean);
     return {
       scientificName,
-      hebrewName:
+      hebrewName: snapshot ? snapshot.name :
         professional?.name ||
         (metadata?.Hebrew_Name && metadata.Hebrew_Name !== "N/A"
           ? metadata.Hebrew_Name
           : scientificName),
-      englishName:
+      englishName: snapshot ? snapshot.englishName || scientificName :
         professional?.englishName ||
         (metadata?.English_Name && metadata.English_Name !== "N/A"
           ? metadata.English_Name

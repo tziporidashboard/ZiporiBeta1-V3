@@ -1,6 +1,7 @@
 import Papa from "papaparse";
 import type { Observation } from "./observations-store";
 import { CANONICAL_CATEGORIES, getTaxonDetails, type CanonicalCategory } from "./taxonomy-engine";
+import { readSnapshotFields } from "./observation-snapshot-fields";
 import { legacySpeciesMap as speciesMap } from "./species-map";
 
 /** Replace only after an offline comparison and review of missing source IDs. */
@@ -64,6 +65,7 @@ export function parseMerlinRows(
   rows: Record<string, string>[],
   parseDate: DateParser,
   parseTime: TimeParser,
+  preserveSnapshotFields = false,
 ): Observation[] {
   const ids = new Set<string>();
   return rows.map((row, index) => {
@@ -101,12 +103,13 @@ export function parseMerlinRows(
     if (!validCoordinates(latitude, longitude)) fail("invalid coordinates");
 
     // Keep the reviewed source-scoped policy; do not modify the shared dictionary.
-    const dictionary = getTaxonDetails(scientific_name);
+    const snapshotFields = preserveSnapshotFields ? readSnapshotFields(row) : undefined;
+    const dictionary = snapshotFields ? undefined : getTaxonDetails(scientific_name);
     const known = names.has(scientific_name.toLowerCase());
     const isGeneric =
       row.is_generic === "1" ||
       /^[A-Z][a-z]+$/.test(scientific_name) ||
-      (known && dictionary.isGeneric);
+      (known && dictionary?.isGeneric === true);
     const status = row.is_invasive === "1" ? "invasive" : row.is_rare === "1" ? "rare" : "other";
     return {
       composite_id: `expert_${id}`,
@@ -125,12 +128,13 @@ export function parseMerlinRows(
       iconic_taxon_name: "",
       taxon_order_name: "",
       source_url: value(row.source_url) || undefined,
+      ...(snapshotFields ? { snapshotFields } : {}),
       professional_metadata: {
         file_name: MERLIN_SOURCE.file_name,
         file_sha256: MERLIN_SOURCE.file_sha256,
         csv_row: index + 2,
         values: { ...row },
-        taxonomy: {
+        taxonomy: snapshotFields?.taxonomy ?? {
           name: value(row.hebrew_name) || scientific_name,
           englishName: value(row.english_name),
           category,

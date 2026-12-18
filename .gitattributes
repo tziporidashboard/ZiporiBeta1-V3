@@ -1,5 +1,7 @@
-# Keep the approved MERLIN snapshot checksum stable on every platform.
-public/merlin-experts-2026-11-06.csv text eol=lf
-
 # The reviewed web projection is validated by its byte-level SHA-256.
-dashboard-public/zipori-observations-2026-11-20.csv -text
+dashboard-public/zipori-observations.csv -text
+
+# Preserve source archive byte hashes in the historical regression tests.
+public/inaturalist-*-additions.json text eol=lf
+public/merlin-experts-2026-11-06.csv text eol=lf
+public/Until_June26.csv text eol=crlf

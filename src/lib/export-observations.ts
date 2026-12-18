@@ -72,7 +72,10 @@ export function exportObservations(
           getObservationSpeciesCompletion(o)?.English_Name ||
           getSpeciesEnglishName(o.scientific_name)?.trim()
         : undefined;
-    const commonName = englishName && englishName !== "N/A" ? englishName : (o.common_name ?? "");
+    const source = o.snapshotFields;
+    const commonName = source
+      ? lang === "en" ? source.taxonomy.englishName : (o.common_name ?? "")
+      : englishName && englishName !== "N/A" ? englishName : (o.common_name ?? "");
     const membership = observationMonitoringAreaIndex.get(o);
     const areaIds = membership ? Array.from(membership) : null;
     const dateParts = o.observed_on.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
@@ -88,11 +91,11 @@ export function exportObservations(
       [header("תאריך תצפית")]: observedOn,
       [header("שעת תצפית")]: o.observed_time ?? "",
       [header("צופה")]: o.user_login,
-      [header("קבוצת צופה")]: groupLabel(o.user_category),
-      [header("תת-קבוצה")]: groupLabel(o.user_subcategory),
+      [header("קבוצת צופה")]: source?.group[lang] ?? groupLabel(o.user_category),
+      [header("תת-קבוצה")]: source?.subgroup[lang] ?? groupLabel(o.user_subcategory),
       [header("שם מדעי")]: o.scientific_name,
       [header("שם נפוץ")]: commonName,
-      [header("קבוצה טקסונומית")]: getLabel(`tg_${getTaxaGroup(o)}`, lang),
+      [header("קבוצה טקסונומית")]: source?.category[lang] ?? getLabel(`tg_${getTaxaGroup(o)}`, lang),
       [header("סיווג מין")]: speciesLabels[getSpeciesClassification(o)] ?? "",
       [header("דרגת איכות")]: qualityLabels[o.quality_grade] ?? o.quality_grade,
       [header("קו רוחב")]: o.latitude,

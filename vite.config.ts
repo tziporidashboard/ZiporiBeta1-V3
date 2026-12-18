@@ -20,8 +20,8 @@ const isVercel = !!process.env.VERCEL;
 
 // Keep rollback files in the repository while shipping only reviewed web assets.
 const publicAssets = new URL("./dashboard-public/", import.meta.url);
-const publicCsv = "zipori-observations-2026-11-20.csv";
-const metadataFile = "zipori-observation-metadata-2026-11-20.json";
+const publicCsv = "zipori-observations.csv";
+const metadataFile = "zipori-observation-metadata.json";
 const approvedFiles = new Set(["favicon.ico", "monitoring-areas.geojson", publicCsv, metadataFile]);
 const files = readdirSync(publicAssets);
 if (files.length !== approvedFiles.size || files.some((file) => !approvedFiles.has(file))) {
@@ -31,7 +31,7 @@ const metadata = JSON.parse(readFileSync(new URL(metadataFile, publicAssets), "u
 const csvHash = createHash("sha256")
   .update(readFileSync(new URL(publicCsv, publicAssets)))
   .digest("hex");
-if (csvHash !== metadata.csvSha256 || csvHash === metadata.approvedSha256) {
+if (metadata.version !== 2 || csvHash !== metadata.csvSha256 || csvHash === metadata.processedSha256 || csvHash === metadata.sourceSha256) {
   throw new Error("The dashboard CSV must be the reviewed public projection");
 }
 
@@ -60,6 +60,9 @@ export default defineConfig({
           "**/.wrangler/**",
           fileURLToPath(new URL("./dist/", import.meta.url)).replaceAll("\\", "/") + "**",
           "**/zipori_shalom_2026-11-20_final.csv",
+          "**/November-release-qa/**",
+          "**/observations-*-dates-corrected.csv",
+          "**/all observations until *.csv",
         ],
       },
     },
