@@ -18,7 +18,7 @@
  *     selection (`deepDiveFiltered`) for the KPI summary and map.
  *   - Computes per-category and per-species observation counts to badge
  *     the category tabs and the species dropdown checkboxes.
- *   - Renders KPI strip, category tabs, species search dropdown, the
+ *   - Renders KPI strip, category tabs, the species picker, the
  *     `ObservationMap` (showing only the filtered observations),
  *     `SpeciesInsightsTable`, and `DeepDiveTimeSeriesChart`.
  *
@@ -27,18 +27,16 @@
  *     as `@/components/dashboard.tsx`.
  *   - `getSpeciesGroup` — maps a scientific name + iconic taxon to a
  *     `TaxaGroupKey` via the shared `getTaxaGroup` classifier.
- *   - `getSpeciesLabel` — resolves a species map entry to its localized
- *     display name (Hebrew common name, falling back to scientific name).
  *
  * Depends on: `@/lib/observations-store`, `@/lib/species-map`,
  *   `@/lib/taxonomy-engine`, `@/lib/survey-polygons`,
  *   `@/lib/monitoring-areas`, `@/lib/i18n`, `ObservationMap`,
  *   `SpeciesInsightsTable`, `DeepDiveTimeSeriesChart`,
- *   `@/components/ui/input`.
+ *   `SpeciesPicker`.
  * Called by: the "Species Deep Dive" route/tab in the app shell.
  */
 import { matchesQualitySelection } from "@/lib/quality-filter";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import {
   useObservations,
   getSpeciesClassification,
@@ -47,15 +45,14 @@ import {
   getProfessionalTaxonomy,
   getObservationSpeciesKey,
   matchesSpeciesSelection,
-  getSpeciesSearchAlias,
   TAXA_GROUP_KEYS,
   type TaxaGroupKey,
 } from "@/lib/observations-store";
 import { useI18n } from "@/lib/i18n";
 import { speciesMap, type SpeciesInfo } from "@/lib/species-map";
 import { getObservationTaxonomyOverride } from "@/lib/observation-taxonomy-overrides";
-import { Search, ListFilter } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { SpeciesPicker } from "@/components/species-picker";
+import { getSpeciesOptions } from "@/lib/species-search";
 import { ObservationMap } from "@/components/observation-map";
 import { getTopSpecies, SpeciesInsightsTable } from "@/components/species-insights-table";
 import { DeepDiveTimeSeriesChart } from "@/components/deep-dive-time-series-chart";
@@ -144,35 +141,16 @@ function getSpeciesGroup(scientific_name: string, iconicTaxon: string): TaxaGrou
   });
 }
 
-const HEBREW_LETTER_REGEX = /[א-ת]/;
-
 type SpeciesChip = SpeciesInfo & { parentCategory: TaxaGroupKey };
 
-function getSpeciesLabel(entry: SpeciesChip, lang: "he" | "en"): string {
-  if (lang === "he") {
-    if (
-      entry.Hebrew_Name &&
-      entry.Hebrew_Name !== "N/A" &&
-      HEBREW_LETTER_REGEX.test(entry.Hebrew_Name)
-    ) {
-      return entry.Hebrew_Name;
-    }
-    return entry.Scientific_Name;
-  }
-  if (entry.English_Name && entry.English_Name !== "N/A") return entry.English_Name;
-  return entry.Scientific_Name;
-}
-
 export function SpeciesDeepDive() {
-  const { t, lang } = useI18n();
-  const { observations, filters, deepDive, deepDiveActions, observationMonitoringAreaIndex } =
+  const { t } = useI18n();
+  const { observations, filters, deepDive, deepDiveActions, observationMonitoringAreaIndex, resetVersion } =
     useObservations();
   const { category, species, search } = deepDive;
   const activeCategory = category as TaxaGroupKey | null;
   const { setDeepDiveCategory, toggleDeepDiveSpecies, clearDeepDiveSpecies, setDeepDiveSearch } =
     deepDiveActions;
-  const [isSpeciesDropdownOpen, setIsSpeciesDropdownOpen] = useState(true);
-  const speciesDropdownRef = useRef<HTMLDivElement>(null);
 
   // Group every identified (non-generic) species entry into dashboard categories
   const groupedSpecies = useMemo(() => {
@@ -262,22 +240,10 @@ export function SpeciesDeepDive() {
     return grouped;
   }, [observations]);
 
-  // Species list for the active category, filtered by search
-  const speciesList = useMemo(() => {
-    const all = Object.values(groupedSpecies).flat();
-    const associated = activeCategory
-      ? all.filter((sp) => sp.parentCategory === activeCategory)
-      : [...new Map(all.map((sp) => [sp.Scientific_Name, sp])).values()];
-    if (!search.trim()) return associated;
-    const q = search.trim().toLowerCase();
-    return associated.filter(
-      (sp) =>
-        sp.Scientific_Name.toLowerCase().includes(q) ||
-        getSpeciesSearchAlias(sp.Scientific_Name).toLowerCase().includes(q) ||
-        (sp.Hebrew_Name && sp.Hebrew_Name !== "N/A" && sp.Hebrew_Name.toLowerCase().includes(q)) ||
-        (sp.English_Name && sp.English_Name !== "N/A" && sp.English_Name.toLowerCase().includes(q)),
-    );
-  }, [activeCategory, search, groupedSpecies]);
+  const speciesOptions = useMemo(
+    () => getSpeciesOptions(groupedSpecies, activeCategory),
+    [groupedSpecies, activeCategory],
+  );
 
   const globallyFilteredObservations = useMemo(() => {
     return observations.filter((o) => {
@@ -392,21 +358,10 @@ export function SpeciesDeepDive() {
     ? CATEGORY_COLORS[activeCategory] || DEFAULT_COLOR
     : DEFAULT_COLOR;
 
-  useEffect(() => {
-    if (!isSpeciesDropdownOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (speciesDropdownRef.current && !speciesDropdownRef.current.contains(e.target as Node)) {
-        setIsSpeciesDropdownOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isSpeciesDropdownOpen]);
-
   return (
     <main className="flex h-full w-full flex-col overflow-hidden">
       {/* Top Row: KPIs on side + Category tabs centered */}
-      <div className="shrink-0 flex items-center min-h-[3.5rem] w-full px-4 py-0.5 gap-3">
+      <div className="flex min-h-14 w-full shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-1 sm:flex-nowrap">
         <div className="flex items-center gap-3 shrink-0">
           <div className="flex flex-col items-center">
             <span className="text-lg font-semibold tabular-nums leading-none">
@@ -449,6 +404,7 @@ export function SpeciesDeepDive() {
               <button
                 key={cat}
                 type="button"
+                aria-pressed={isActive}
                 onClick={() => setDeepDiveCategory(category === cat ? null : cat)}
                 className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm font-medium transition-all duration-200 ${
                   isActive ? colors.active : colors.inactive
@@ -464,107 +420,19 @@ export function SpeciesDeepDive() {
         </div>
       </div>
 
-      {/* Species sub-filter row - 8% height */}
-      <div className="h-[8%] shrink-0 flex items-center gap-3 px-4 py-1.5 border-b">
-        <div ref={speciesDropdownRef} className="relative shrink-0 flex items-center gap-1">
-          <div className="relative w-44">
-            <Search className="absolute start-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-            <Input
-              value={search}
-              onChange={(e) => setDeepDiveSearch(e.target.value)}
-              placeholder={t("searchSpecies")}
-              className="ps-7 h-7 text-xs"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsSpeciesDropdownOpen((o) => !o)}
-            title={t("searchSpecies")}
-            className={`shrink-0 inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors ${
-              isSpeciesDropdownOpen
-                ? "bg-muted border-foreground/30"
-                : "border-input hover:bg-muted"
-            }`}
-          >
-            <ListFilter className="h-3.5 w-3.5" />
-          </button>
-
-          {isSpeciesDropdownOpen && (
-            <div
-              className="absolute top-full start-0 mt-1 z-[9999] w-64 max-h-64 overflow-y-auto rounded-md border bg-white shadow-lg"
-              style={{ zIndex: 9999 }}
-            >
-              <div className="sticky top-0 flex items-center justify-between border-b bg-white px-2 py-1.5">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {t("searchSpecies")}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setIsSpeciesDropdownOpen(false)}
-                  className="rounded px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-muted hover:text-foreground"
-                >
-                  {t("minimize")}
-                </button>
-              </div>
-              <div className="p-1">
-                <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs hover:bg-muted">
-                  <input
-                    type="checkbox"
-                    checked={species.size === 0}
-                    onChange={() => clearDeepDiveSpecies()}
-                  />
-                  {t("all")}
-                </label>
-                {speciesList
-                  .filter(
-                    (sp) =>
-                      !activeCategory ||
-                      (speciesObservationCounts.get(sp.Scientific_Name) ?? 0) > 0,
-                  )
-                  .sort(
-                    (a, b) =>
-                      (speciesObservationCounts.get(b.Scientific_Name) ?? 0) -
-                      (speciesObservationCounts.get(a.Scientific_Name) ?? 0),
-                  )
-                  .map((sp) => {
-                    const count = speciesObservationCounts.get(sp.Scientific_Name) ?? 0;
-                    const isSelected = species.has(sp.Scientific_Name);
-                    return (
-                      <label
-                        key={sp.Scientific_Name}
-                        title={
-                          sp.taxonRank
-                            ? `${sp.Scientific_Name} · ${sp.taxonRank}`
-                            : getSpeciesSearchAlias(sp.Scientific_Name) || sp.Scientific_Name
-                        }
-                        className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs hover:bg-muted"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => toggleDeepDiveSpecies(sp.Scientific_Name)}
-                        />
-                        <span className="truncate">
-                          {getSpeciesLabel(sp, lang)} ({count.toLocaleString()})
-                          {sp.taxonRank === "subspecies"
-                            ? lang === "he"
-                              ? " · תת־מין"
-                              : " · subspecies"
-                            : ""}
-                        </span>
-                      </label>
-                    );
-                  })}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="flex-1" />
-      </div>
+      <SpeciesPicker
+        key={resetVersion + ":" + (activeCategory ?? "")}
+        options={speciesOptions}
+        counts={speciesObservationCounts}
+        selected={species}
+        query={search}
+        onQueryChange={setDeepDiveSearch}
+        onToggle={toggleDeepDiveSpecies}
+        onClear={clearDeepDiveSpecies}
+      />
 
       {/* Map Container */}
-      <div className="h-[50%] shrink-0 px-2 pt-1">
+      <div className="relative isolate z-0 h-[50%] shrink-0 px-2 pt-1">
         <div className="h-full w-full rounded-lg shadow-sm overflow-hidden">
           <ObservationMap data={deepDiveFiltered} selectedSpecies={species} />
         </div>

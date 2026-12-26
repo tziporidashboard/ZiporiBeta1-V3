@@ -80,10 +80,14 @@ const groupedFor = evaluate(`return (observations) => (${memo(speciesAst, "group
   speciesMap,
   categories: store.TAXA_GROUP_KEYS,
 });
-const listFor = evaluate(
-  `return (groupedSpecies, activeCategory, search) => (${memo(speciesAst, "speciesList")})();`,
-  store,
+const { getSpeciesOptions, indexSpeciesOptions, filterSpeciesOptions } = loadProductionModule(
+  "src/lib/species-search.ts",
 );
+const listFor = (groupedSpecies, activeCategory, search) =>
+  filterSpeciesOptions(
+    indexSpeciesOptions(getSpeciesOptions(groupedSpecies, activeCategory), "he"),
+    search,
+  ).map(({ species }) => species);
 const countGroups = (rows) =>
   Object.fromEntries(
     store.TAXA_GROUP_KEYS.map((group) => [

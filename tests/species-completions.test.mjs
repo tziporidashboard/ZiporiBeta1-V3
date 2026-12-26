@@ -34,10 +34,14 @@ const groupedFor = evaluate(`return(observations)=>(${memo(speciesAst, "groupedS
   speciesMap,
   categories: store.TAXA_GROUP_KEYS,
 });
-const searchFor = evaluate(
-  `return(groupedSpecies,activeCategory,search)=>(${memo(speciesAst, "speciesList")})();`,
-  store,
+const { getSpeciesOptions, indexSpeciesOptions, filterSpeciesOptions } = loadProductionModule(
+  "src/lib/species-search.ts",
 );
+const searchFor = (groupedSpecies, activeCategory, search) =>
+  filterSpeciesOptions(
+    indexSpeciesOptions(getSpeciesOptions(groupedSpecies, activeCategory), "he"),
+    search,
+  ).map(({ species }) => species);
 const selectFor = evaluate(
   `return(globallyFilteredObservations,category,species)=>(${memo(speciesAst, "deepDiveFiltered")})();`,
   store,

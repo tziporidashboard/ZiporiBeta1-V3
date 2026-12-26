@@ -68,6 +68,9 @@ function Index() {
     <ObservationsProvider>
       <Tabs
         defaultValue="overview"
+        onValueChange={(value) => {
+          if (value === "deep-dive") setSidebarOpen(false);
+        }}
         dir={dir}
         className="relative flex h-full w-full overflow-hidden"
       >
@@ -84,10 +87,16 @@ function Index() {
               : `left-0 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`
           }`}
         >
-          <FilterSidebar onClose={() => setSidebarOpen(false)} />
+          <div id="global-filter-sidebar" inert={!sidebarOpen} className="h-full">
+            <FilterSidebar onClose={() => setSidebarOpen(false)} />
+          </div>
           {/* Side handle tab */}
           <button
             onClick={() => setSidebarOpen((v) => !v)}
+            type="button"
+            aria-label={t("filters")}
+            aria-expanded={sidebarOpen}
+            aria-controls="global-filter-sidebar"
             className={`absolute top-1/2 -translate-y-1/2 flex items-center justify-center w-5 h-20 bg-card border shadow-md rounded-md cursor-pointer hover:bg-secondary transition-colors ${
               dir === "rtl"
                 ? "-left-5 rounded-r-none border-r-0"
